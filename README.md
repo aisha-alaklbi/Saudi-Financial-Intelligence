@@ -1,28 +1,27 @@
 # Saudi Financial Intelligence Assistant
+Aeshah Alaklbi | Portfolio research prototype
 
-A portfolio prototype for exploring Saudi corporate disclosures using NLP, semantic retrieval and a Streamlit dashboard.
+A Streamlit workspace for exploring Saudi corporate disclosures through financial sentiment analysis, multilingual semantic retrieval and page-level evidence.
 
-## Features
-- Upload public text-based PDF disclosures, with page-level provenance.
-- English financial sentiment using FinBERT; Arabic/mixed text uses multilingual general sentiment.
-- LangChain runnable pipeline, Pandas analytics and SQLite aggregation.
-- Multilingual semantic search using sentence-transformers and FAISS.
-- Optional experimental English RAG answer using FLAN-T5, with retrieved evidence shown separately.
-- Financial indicator passage discovery and CSV export.
-
-## Quick start
+## Run locally
 Python 3.11 recommended.
 ```bash
 pip install -r requirements.txt
 streamlit run app.py
 ```
-For Streamlit Community Cloud, upload these files to a public GitHub repository and select `app.py` as the entry point. Model downloads require internet and sufficient memory; free hosting may run out of RAM, particularly with optional generation. Local execution is an alternative.
+Streamlit Community Cloud: select `app.py` as entry point. Model downloads require internet and sufficient RAM.
 
-## Data and limitations
-The built-in demo is synthetic, not actual Saudi company data. Upload public disclosures from [Saudi Exchange](https://www.saudiexchange.sa/) or issuer investor-relations sites. The app does not scrape live market data. PDF OCR, verified numeric extraction and financial forecasting are outside scope. Sentiment confidence is not measured accuracy. Generated answers can hallucinate. Verify source passages. Arabic semantic retrieval is supported; generated answers are experimental and intended for English. No paid API key is required.
+## Workflow
+1. Select the explicitly synthetic demo or upload public text-based PDF disclosures from Saudi Exchange or issuer investor relations.
+2. Analyze passages, filter sentiment by company label and export CSV.
+3. Explore financial indicator keyword matches.
+4. Ask a question and inspect ranked evidence with page references. Optional experimental English generation uses FLAN-T5.
 
 ## Architecture
-PDF → page-aware chunks → LangChain sentiment pipeline → SQLite/Pandas → dashboard. Question → multilingual embeddings → FAISS retrieval → source passages → optional FLAN-T5 answer.
+PDF extraction → overlapping page-aware chunks → LangChain runnable + FinBERT (English) or multilingual general sentiment (Arabic/mixed) → Pandas/SQLite dashboard. Multilingual MiniLM embeddings → session-local FAISS index → evidence retrieval → optional FLAN-T5 generation.
 
-## Author
-Aeshah Alaklbi
+## Limitations
+Synthetic demo is not market data. Uploaded filenames are company labels. No live market feed, OCR, verified numeric extraction or forecasting. Analysis is capped at 300 passages. Model confidence is not accuracy. Similarity is not proof of relevance. Generated answers may hallucinate. Models can exceed free hosting memory. No paid API key required. Do not upload confidential documents. No investment advice.
+
+## Validation status
+Python syntax checked for this package. Full model inference, real-report evaluation, browser layout and cloud deployment require further testing. No measured accuracy claims are made.
