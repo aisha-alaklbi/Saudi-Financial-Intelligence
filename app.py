@@ -9,9 +9,10 @@ st.title('Saudi Financial Intelligence')
 st.write('Explore disclosures, compare financial language and retrieve evidence from source documents.')
 
 @st.cache_resource
-def sentiment_models():
+def sentiment_model(arabic=False):
     from transformers import pipeline
-    return (pipeline('sentiment-analysis', model='ProsusAI/finbert'), pipeline('sentiment-analysis', model='cardiffnlp/twitter-xlm-roberta-base-sentiment'))
+    model = 'cardiffnlp/twitter-xlm-roberta-base-sentiment' if arabic else 'ProsusAI/finbert'
+    return pipeline('sentiment-analysis', model=model, tokenizer=model, device=-1)
 
 @st.cache_resource
 def encoder_model():
@@ -44,14 +45,17 @@ if run:
         if not rows: st.warning('No readable text. Upload a text-based PDF; scanned reports require OCR.'); st.stop()
         if len(rows)>300: st.warning('Only the first 300 passages are analyzed in this prototype.'); rows=rows[:300]
         with st.spinner('Loading models and analyzing passages…'):
-            en,multi=sentiment_models()
             import re
             def classify(text,**kwargs):
-                return (multi if re.search(r'[\u0600-\u06ff]',text) else en)(text,**kwargs)
+                return sentiment_model(bool(re.search(r'[\u0600-\u06ff]',text)))(text,**kwargs)
             df=analyze(rows,classify)
             df['label']=df['label'].str.lower()
             st.session_state['result']=(rows,df,mode)
-    except Exception as e: st.error(f'Analysis failed: {e}')
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        st.error(f'Analysis failed: {e}')
+        st.exception(e)
 if 'result' not in st.session_state:
     st.info('Select the synthetic demo or upload reports, then choose Analyze documents.')
     st.stop()
