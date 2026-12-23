@@ -97,3 +97,7 @@ On this development instance, resident memory was about 241 MiB after navigation
 Overview and Financial Indicators now include an interactive bilingual financial dashboard. Text-based financial statements can be uploaded from Document Center, inspected at the page level, corrected with an audit note, and exported as UTF-8 CSV. The dashboard separates reported values, consistency checks, and source review. The built-in financial dataset uses fictional banks and illustrative statements.
 
 [Technical documentation, formulas and evaluation](docs/analytics) · [Arabic and English dashboard screenshots](docs/screenshots/analytics)
+
+## QA and deployment checks
+
+The demo uses a separate dataset and requires no uploads. The [final QA report](docs/qa) links to the before-and-after captures, validation results, external blockers and production smoke checklist.

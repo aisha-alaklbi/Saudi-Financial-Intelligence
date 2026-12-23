@@ -164,8 +164,13 @@ def dashboard(state,t,page,overview=False):
         with field_row[1]:
             year = select("Reporting year",sorted({r.period[:4] for r in company_records if r.period},reverse=True),f"{page}-year",t,True)
         with field_row[2]:
-            period = select("Reporting period",sorted({r.period for r in company_records if r.period and
-                            (not year or r.period.startswith(year))},reverse=True),f"{page}-period",t)
+            periods = sorted({r.period for r in company_records if r.period and
+                              (not year or r.period.startswith(year))},reverse=True)
+            period_key = f"{page}-period"
+            if 0 < len(periods) <= 4:
+                period = st.radio(t("Reporting period"), periods, horizontal=True,key=period_key)
+            else:
+                period = select("Reporting period",periods,period_key,t)
         field_row = st.columns(3)
         with field_row[0]:
             document = select("Document",sorted({r.document for r in company_records}),f"{page}-document",t,True)
@@ -319,7 +324,8 @@ def dashboard(state,t,page,overview=False):
             t("Source evidence"):r.evidence,t("Official source URL"):r.url,t("Correction note"):r.correction,
         } for row,r in zip(data,sorted(selected,key=lambda r:(r.indicator,r.period,r.page)))])
         st.download_button(t("Export financial CSV"),csv_bytes(export,{}),file_name="financial-records.csv",
-                           mime="text/csv",key=f"{page}-export")
+                           mime="text/csv",key=f"{page}-export-{state.dataset}-{company}-{period}-{document}-{statement}-{currency}-{scope}",
+                           on_click="ignore")
         evidence_panel(selected,t,state,demo)
     with peer:
         if anchor:
