@@ -168,7 +168,7 @@ elif page == "Document Center":
                 s.upload_epoch += 1
                 invalidate()
                 st.rerun()
-    if st.checkbox("Confirm workspace reset") and st.button("Reset workspace"):
+    if (s.docs or s.rejected or s.ratings or s.chats) and st.checkbox("Confirm workspace reset") and st.button("Reset workspace"):
         s.docs.clear()
         s.rejected.clear()
         s.upload_epoch += 1
@@ -188,6 +188,8 @@ elif page == "Sentiment Analysis":
                 s.ratings[s.dataset] = rated
         except Exception:
             st.error("Sentiment scoring could not finish. Check model download access and available memory, then retry.")
+    if rows and rated is None:
+        st.info("Run the analysis to see sentiment trends and filter individual passages.")
     if rated is not None:
         a, b, c = st.columns(3)
         companies = a.multiselect("Companies", sorted(rated.company.unique()))
@@ -295,6 +297,8 @@ elif page == "AI Research Assistant":
                 st.rerun()
         with right:
             st.subheader("Source evidence")
+            if not history:
+                st.info("Ask a question to see supporting passages and page references here.")
             if history:
                 turn = st.selectbox("Question", range(len(history)), index=len(history)-1,
                                     format_func=lambda i: f"{i+1}. {history[i][0]}")
