@@ -226,5 +226,10 @@
   "Assets minus liabilities and equity: {residual:,} {currency}. Rounding tolerance: {tolerance:,}.": "الأصول ناقص الالتزامات وحقوق الملكية: {residual:,} {currency}. هامش التقريب: {tolerance:,}.",
   "The reported balance sheet does not reconcile.": "قيم المركز المالي المعلنة غير متطابقة.",
   "Dashboard filters": "عوامل تصفية اللوحة",
-  "Period unavailable": "الفترة غير متاحة"
+  "Period unavailable": "الفترة غير متاحة",
+  "Analyze Demo Data": "تحليل البيانات التجريبية",
+  "Explore the fictional companies and financial statements. No PDF is needed.": "استكشف الشركات والقوائم المالية الافتراضية دون رفع ملفات PDF.",
+  "Your uploaded documents are kept when you switch datasets.": "تبقى مستنداتك المرفوعة محفوظة عند تبديل مجموعة البيانات.",
+  "Structured financial record": "سجل مالي منظّم",
+  "No unique matching financial record. Specify one company, indicator and reporting period.": "لم يُعثر على سجل مالي واحد مطابق. حدّد الشركة والمؤشر والفترة المالية."
 }

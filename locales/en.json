@@ -226,5 +226,10 @@
   "Assets minus liabilities and equity: {residual:,} {currency}. Rounding tolerance: {tolerance:,}.": "Assets minus liabilities and equity: {residual:,} {currency}. Rounding tolerance: {tolerance:,}.",
   "The reported balance sheet does not reconcile.": "The reported balance sheet does not reconcile.",
   "Dashboard filters": "Dashboard filters",
-  "Period unavailable": "Period unavailable"
+  "Period unavailable": "Period unavailable",
+  "Analyze Demo Data": "Analyze Demo Data",
+  "Explore the fictional companies and financial statements. No PDF is needed.": "Explore the fictional companies and financial statements. No PDF is needed.",
+  "Your uploaded documents are kept when you switch datasets.": "Your uploaded documents are kept when you switch datasets.",
+  "Structured financial record": "Structured financial record",
+  "No unique matching financial record. Specify one company, indicator and reporting period.": "No unique matching financial record. Specify one company, indicator and reporting period."
 }

@@ -18,6 +18,9 @@ from indicators import INDICATORS, normalize, has_arabic
 from engine import analyze, build_index, search
 from research import encoder, generator, grounded_excerpt, lexical_search, sentiment
 from sources import DEMO, PUBLISHERS
+from finance_demo import demo_records
+from research_finance import recorded_amounts, restrict_passages
+from time import monotonic
 
 st.set_page_config(page_title="Saudi Financial Intelligence", layout="wide")
 s = st.session_state
@@ -31,17 +34,17 @@ st.html(f"{direction}<script>{native_labels}</script>", unsafe_allow_javascript=
 
 st.markdown("""
 <style>
-[data-testid="stMainBlockContainer"] {max-width:1280px;padding-top:4.5rem}
+[data-testid="stMainBlockContainer"] {max-width:1280px;padding-top:3.5rem}
 [data-testid="stSidebar"] {border-right:1px solid #dbe5e1;background:#fff}
 [data-testid="stSidebar"] [role="radiogroup"] label {padding:.55rem .65rem;border-radius:8px;width:100%}
 [data-testid="stSidebar"] [role="radiogroup"] label:has(input:checked) {background:#e4f3ed;font-weight:700}
-[data-testid="stAppDeployButton"] {display:none}
+[data-testid="stAppDeployButton"], footer {display:none}
 [data-testid="stMetric"], [data-testid="stVerticalBlockBorderWrapper"] {
   background:#fff;border-radius:12px;
 }
 [data-testid="stMetric"] {border:1px solid #dbe5e1;padding:1rem}
-.hero {background:#102A43;color:white;border-radius:16px;padding:clamp(1.25rem,4vw,2.75rem);
-  margin-bottom:1.25rem}
+.hero {background:#102A43;color:white;border-radius:16px;padding:clamp(1rem,3vw,2rem);
+  margin-bottom:.55rem}
 .hero h1 {font-size:clamp(1.8rem,4vw,2.7rem);color:white;margin:.25rem 0}
 .hero p {color:#dce7ed;max-width:58ch}
 .eyebrow {color:#a7e9d8;letter-spacing:.12em;font-size:.75rem;font-weight:700}
@@ -55,9 +58,11 @@ for key, default in dict(docs={}, dataset="Synthetic demo", ratings={}, chats={}
     s.setdefault(key, default)
 
 def invalidate():
-    s.ratings.clear()
-    s.chats.clear()
-    s.indexes.clear()
+    s.ratings.pop("Uploaded disclosures", None)
+    s.chats.pop("Uploaded disclosures", None)
+    for key in list(s.indexes):
+        if key[0] == "Uploaded disclosures":
+            del s.indexes[key]
 
 with st.sidebar:
     st.markdown(f"""<div class="brand"><svg width="36" height="36" viewBox="0 0 36 36"
@@ -79,6 +84,12 @@ st.radio(t("Language"), ["en", "ar"], format_func={"en": "English", "ar": "ال�
 
 def set_dataset():
     s.dataset = s.dataset_choice
+
+
+def analyze_demo():
+    s.dataset = "Synthetic demo"
+    s.dataset_choice = "Synthetic demo"
+    s.page = "Overview"
 
 
 def navigate(target):
@@ -144,8 +155,9 @@ if page == "Overview":
     <h1>{t("Saudi Financial Intelligence")}</h1>
     <p>{t("Read corporate disclosures, compare financial sentiment, and trace research findings back to the source page.")}</p></section>""",
                 unsafe_allow_html=True)
-    left, right = st.columns(2)
-    left.button(t("Open Document Center"), on_click=navigate, args=("Document Center",), type="primary")
+    demo_action, left, right = st.columns(3)
+    demo_action.button(t("Analyze Demo Data"), on_click=analyze_demo, type="primary", key="overview-demo")
+    left.button(t("Open Document Center"), on_click=navigate, args=("Document Center",))
     right.button(t("Ask the research assistant"), on_click=navigate, args=("AI Research Assistant",))
     dashboard(s, t, "overview", overview=True)
     st.subheader(t("Dataset overview"))
@@ -171,82 +183,88 @@ elif page == "Document Center":
     s.setdefault("dataset_choice", s.dataset)
     st.radio(t("Active dataset"), ["Synthetic demo", "Uploaded disclosures"],
              horizontal=True, key="dataset_choice", on_change=set_dataset, format_func=t)
-    with st.expander(t("Find official Saudi disclosures")):
-        for name, url in PUBLISHERS.items():
-            st.markdown(f"- [{t(name)}]({url})")
-        st.caption(t("Download a text-based report from its publisher, then import it here with its source URL."))
-    with st.form("upload"):
-        files = st.file_uploader(t("Disclosure PDFs · 25 MB each"), type=["pdf"],
-                                 accept_multiple_files=True, key=f"upload-{s.upload_epoch}")
-        uploaded = st.form_submit_button(t("Process PDFs"), type="primary")
-    if uploaded:
-        if not files:
-            st.warning(t("Select at least one PDF."))
-        else:
-            progress = st.progress(0)
-            for i, file in enumerate(files, 1):
-                data = file.getvalue()
-                digest = sha256(data).hexdigest()
-                if digest in s.docs:
-                    s.rejected[file.name] = "Duplicate PDF already in this workspace."
-                else:
-                    try:
-                        doc = ingest(file.name, data)
-                        if sum(len(d["passages"]) for d in s.docs.values()) + len(doc["passages"]) > 1500:
-                            raise ValueError("The workspace holds up to 1,500 passages. Remove a document before adding this one.")
-                        s.docs[digest] = dict(doc, company=file.name.rsplit(".",1)[0], period="", url="", published="", sector="Unspecified")
-                        try:
-                            finance_store.save(s, extract_financial(data, s.docs[digest]))
-                        except Exception:
-                            logging.exception("Financial statement extraction could not complete")
-                            s.docs[digest]["financial_error"] = True
-                        s.rejected.pop(file.name, None)
-                        invalidate()
-                    except ValueError as exc:
-                        s.rejected[file.name] = str(exc)
-                progress.progress(i / len(files))
-    for filename, message in s.rejected.items():
-        st.warning(f"{filename} · {t(message)}")
-    for doc in list(s.docs.values()):
-        ident = doc["id"]
-        with st.container(border=True):
-            st.subheader(doc["name"])
-            status = "Passage limit reached" if doc["truncated"] else "Ready"
-            st.caption(t("{size:,.1f} KB · {pages:,} pages · {passages:,} passages · {status}",
-                         size=doc["size"]/1024, pages=doc["pages"],
-                         passages=len(doc["passages"]), status=t(status)))
-            if doc.get("financial_error"):
-                st.warning(t("Financial extraction failed. The document remains available for passage research."))
-            with st.form(f"metadata-{ident}"):
-                c1, c2 = st.columns(2)
-                company = c1.text_input(t("Company"), doc["company"])
-                period = c2.text_input(t("Reporting period"), doc["period"])
-                url = c1.text_input(t("Official source URL"), doc["url"])
-                published = c2.text_input(t("Publication date, if known"), doc["published"])
-                sectors = ["Unspecified", "Banking", "Energy", "Telecommunications", "Industrial", "Retail"]
-                sector = c1.selectbox(t("Sector"), sectors, index=sectors.index(doc.get("sector","Unspecified")),
-                                      format_func=t, key=f"sector-{ident}")
-                if st.form_submit_button(t("Save metadata")):
-                    if not company.strip() or (url and not re.fullmatch(r"https?://[^\s]+", url)):
-                        st.error(t("Enter a company and use an HTTP or HTTPS source URL."))
+    if s.dataset == "Synthetic demo":
+        st.info(t("Explore the fictional companies and financial statements. No PDF is needed."))
+        st.button(t("Analyze Demo Data"), on_click=analyze_demo, type="primary", key="document-demo")
+        if s.docs:
+            st.caption(t("Your uploaded documents are kept when you switch datasets."))
+    else:
+        with st.expander(t("Find official Saudi disclosures")):
+            for name, url in PUBLISHERS.items():
+                st.markdown(f"- [{t(name)}]({url})")
+            st.caption(t("Download a text-based report from its publisher, then import it here with its source URL."))
+        with st.form("upload"):
+            files = st.file_uploader(t("Disclosure PDFs · 25 MB each"), type=["pdf"],
+                                     accept_multiple_files=True, key=f"upload-{s.upload_epoch}")
+            uploaded = st.form_submit_button(t("Process PDFs"), type="primary")
+        if uploaded:
+            if not files:
+                st.warning(t("Select at least one PDF."))
+            else:
+                progress = st.progress(0)
+                for i, file in enumerate(files, 1):
+                    data = file.getvalue()
+                    digest = sha256(data).hexdigest()
+                    if digest in s.docs:
+                        s.rejected[file.name] = "Duplicate PDF already in this workspace."
                     else:
-                        doc.update(company=company.strip(), period=period.strip(), url=url, published=published, sector=sector)
-                        finance_store.refresh_document(s,doc)
-                        invalidate()
-                        st.rerun()
-            if st.button(t("Remove document"), key=f"remove-{ident}"):
-                finance_store.remove(s, ident)
-                del s.docs[ident]
-                s.upload_epoch += 1
-                invalidate()
-                st.rerun()
-    if (s.docs or s.rejected or s.ratings or s.chats) and st.checkbox(t("Confirm workspace reset")) and st.button(t("Reset workspace")):
-        s.docs.clear()
-        s.pop("finance_database", None)
-        s.rejected.clear()
-        s.upload_epoch += 1
-        invalidate()
-        st.rerun()
+                        try:
+                            doc = ingest(file.name, data)
+                            if sum(len(d["passages"]) for d in s.docs.values()) + len(doc["passages"]) > 1500:
+                                raise ValueError("The workspace holds up to 1,500 passages. Remove a document before adding this one.")
+                            s.docs[digest] = dict(doc, company=file.name.rsplit(".",1)[0], period="", url="", published="", sector="Unspecified")
+                            try:
+                                finance_store.save(s, extract_financial(data, s.docs[digest]))
+                            except Exception:
+                                logging.exception("Financial statement extraction could not complete")
+                                s.docs[digest]["financial_error"] = True
+                            s.rejected.pop(file.name, None)
+                            invalidate()
+                        except ValueError as exc:
+                            s.rejected[file.name] = str(exc)
+                    progress.progress(i / len(files))
+        for filename, message in s.rejected.items():
+            st.warning(f"{filename} · {t(message)}")
+        for doc in list(s.docs.values()):
+            ident = doc["id"]
+            with st.container(border=True):
+                st.subheader(doc["name"])
+                status = "Passage limit reached" if doc["truncated"] else "Ready"
+                st.caption(t("{size:,.1f} KB · {pages:,} pages · {passages:,} passages · {status}",
+                             size=doc["size"]/1024, pages=doc["pages"],
+                             passages=len(doc["passages"]), status=t(status)))
+                if doc.get("financial_error"):
+                    st.warning(t("Financial extraction failed. The document remains available for passage research."))
+                with st.form(f"metadata-{ident}"):
+                    c1, c2 = st.columns(2)
+                    company = c1.text_input(t("Company"), doc["company"])
+                    period = c2.text_input(t("Reporting period"), doc["period"])
+                    url = c1.text_input(t("Official source URL"), doc["url"])
+                    published = c2.text_input(t("Publication date, if known"), doc["published"])
+                    sectors = ["Unspecified", "Banking", "Energy", "Telecommunications", "Industrial", "Retail"]
+                    sector = c1.selectbox(t("Sector"), sectors, index=sectors.index(doc.get("sector","Unspecified")),
+                                          format_func=t, key=f"sector-{ident}")
+                    if st.form_submit_button(t("Save metadata")):
+                        if not company.strip() or (url and not re.fullmatch(r"https?://[^\s]+", url)):
+                            st.error(t("Enter a company and use an HTTP or HTTPS source URL."))
+                        else:
+                            doc.update(company=company.strip(), period=period.strip(), url=url, published=published, sector=sector)
+                            finance_store.refresh_document(s,doc)
+                            invalidate()
+                            st.rerun()
+                if st.button(t("Remove document"), key=f"remove-{ident}"):
+                    finance_store.remove(s, ident)
+                    del s.docs[ident]
+                    s.upload_epoch += 1
+                    invalidate()
+                    st.rerun()
+        if (s.docs or s.rejected or s.ratings or s.chats) and st.checkbox(t("Confirm workspace reset")) and st.button(t("Reset workspace")):
+            s.docs.clear()
+            s.pop("finance_database", None)
+            s.rejected.clear()
+            s.upload_epoch += 1
+            invalidate()
+            st.rerun()
 
 elif page == "Sentiment Analysis":
     heading(t("Sentiment Analysis"), t("Compare the language used across companies, reports, and reporting periods."))
@@ -328,7 +346,7 @@ elif page == "AI Research Assistant":
                     if notice:
                         st.caption(t(notice))
                     if evidence:
-                        st.caption(t("Original-language excerpts are shown below."))
+                        st.caption(t("Source evidence") if turn_data[3] == "Structured financial record" else t("Original-language excerpts are shown below."))
                     source_text(t(answer))
             use_model = st.checkbox(
                 t("Use experimental English excerpt selection"),
@@ -339,35 +357,57 @@ elif page == "AI Research Assistant":
             if question and question.strip():
                 selected = [r for r in rows if (not companies or r["company"] in companies)
                             and (not docs or r["source"] in docs)]
-                mode = "Semantic cosine similarity"
-                hits = []
-                with st.spinner(t("Looking for supporting passages…")):
-                    if selected:
-                        try:
-                            model = encoder()
-                            key = (s.dataset, tuple(companies), tuple(docs))
-                            if key not in s.indexes:
-                                if len(s.indexes) >= 4:
-                                    s.indexes.pop(next(iter(s.indexes)))
-                                s.indexes[key] = build_index(selected, model)
-                            hits = [r for r in search(selected, question, model, index=s.indexes[key])
-                                    if r["similarity"] >= .35]
-                        except Exception:
-                            mode = "Keyword overlap · semantic model unavailable"
-                            hits = lexical_search(selected, question)
-                notice = None
-                if hits:
-                    answer = "\n\n".join(f'[{i}] {r["text"]}' for i,r in enumerate(hits[:2],1))
-                    if use_model and not arabic and not has_arabic(question):
-                        try:
-                            with st.spinner(t("Selecting a cited excerpt…")):
-                                excerpt = grounded_excerpt(question, hits, generator())
-                            if excerpt:
-                                answer = excerpt
-                        except Exception:
-                            notice = "Excerpt model unavailable. Retrieved passages follow."
+                records = demo_records() if s.dataset == "Synthetic demo" else finance_store.read(s)
+                numeric = recorded_amounts(question, records, companies, docs)
+                # The fictional financial statements and the narrative demo use different companies.
+                if numeric is not None or (s.dataset == "Synthetic demo" and
+                                           ("illustrative bank" in question.casefold() or "المصرف الافتراضي" in question)):
+                    mode = "Structured financial record"
+                    notice = None
+                    hits = []
+                    if numeric:
+                        record = numeric[0]
+                        hits = [dict(company=record.company, source=record.document, url=record.url,
+                                     page=record.page, text=record.evidence)]
+                        answer = (f"[1] {t(record.company)} · {record.period} · {t(record.indicator)}\n"
+                                  f"{record.value} {record.currency} · {t(record.status)}")
+                    else:
+                        answer = "No unique matching financial record. Specify one company, indicator and reporting period."
                 else:
-                    answer = "Insufficient evidence in the selected disclosures. Try a more specific question or broaden the filters."
+                    mode = "Semantic cosine similarity"
+                    hits = []
+                    notice = None
+                    selected = restrict_passages(selected, question)
+                    with st.spinner(t("Looking for supporting passages…")):
+                        if selected:
+                            try:
+                                if s.get("encoder_retry_at",0) > monotonic():
+                                    raise RuntimeError("Encoder temporarily unavailable")
+                                model = encoder()
+                                key = (s.dataset, tuple(companies), tuple(docs), tuple(r["period"] for r in selected))
+                                if key not in s.indexes:
+                                    if len(s.indexes) >= 4:
+                                        s.indexes.pop(next(iter(s.indexes)))
+                                    s.indexes[key] = build_index(selected, model)
+                                hits = [r for r in search(selected, question, model, index=s.indexes[key])
+                                        if r["similarity"] >= .35]
+                            except Exception:
+                                if s.get("encoder_retry_at",0) <= monotonic():
+                                    s.encoder_retry_at = monotonic()+60
+                                mode = "Keyword overlap · semantic model unavailable"
+                                hits = lexical_search(selected, question)
+                    if hits:
+                        answer = "\n\n".join(f'[{i}] {r["text"]}' for i,r in enumerate(hits[:2],1))
+                        if use_model and not arabic and not has_arabic(question):
+                            try:
+                                with st.spinner(t("Selecting a cited excerpt…")):
+                                    excerpt = grounded_excerpt(question, hits, generator())
+                                if excerpt:
+                                    answer = excerpt
+                            except Exception:
+                                notice = "Excerpt model unavailable. Retrieved passages follow."
+                    else:
+                        answer = "Insufficient evidence in the selected disclosures. Try a more specific question or broaden the filters."
                 history.append((question, answer, hits, mode, notice))
                 del history[:-20]
                 st.rerun()
@@ -379,9 +419,11 @@ elif page == "AI Research Assistant":
                 turn = st.selectbox(t("Question"), range(len(history)), index=len(history)-1,
                                     format_func=lambda i: f"{i+1}. {history[i][0]}")
                 _, _, hits, mode = history[turn][:4]
-                st.caption(f'{t(mode)} · {t("Scores rank retrieved passages and do not measure factual accuracy.")}')
+                st.caption(t(mode) if mode == "Structured financial record" else
+                           f'{t(mode)} · {t("Scores rank retrieved passages and do not measure factual accuracy.")}')
                 for i,r in enumerate(hits,1):
-                    with st.expander(f'[{i}] {demo_name(r["company"])} · {t("Page")} {r["page"]} · {r["similarity"]:.2f}', expanded=i==1):
+                    score = f' · {r["similarity"]:.2f}' if "similarity" in r else ""
+                    with st.expander(f'[{i}] {demo_name(r["company"])} · {t("Page")} {r["page"]}{score}', expanded=i==1):
                         st.caption(demo_name(r["source"]))
                         source_text(r["text"])
                         if r["url"]:
