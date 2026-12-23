@@ -19,6 +19,7 @@ from engine import analyze, build_index, search
 from research import encoder, generator, grounded_excerpt, lexical_search, sentiment
 from sources import DEMO, PUBLISHERS
 from finance_demo import demo_records
+from official_library import OFFICIAL, DEMO as DEMO_DATASET, UPLOAD, official_bundle
 from research_finance import recorded_amounts, restrict_passages
 from time import monotonic
 
@@ -53,9 +54,13 @@ st.markdown("""
 @media(max-width:700px){[data-testid="stMainBlockContainer"]{padding-inline:1rem}}
 </style>
 """, unsafe_allow_html=True)
-for key, default in dict(docs={}, dataset="Synthetic demo", ratings={}, chats={},
+official_records, official_documents = official_bundle()
+options = [OFFICIAL, DEMO_DATASET, UPLOAD] if official_records else [DEMO_DATASET, UPLOAD]
+for key, default in dict(docs={}, dataset=options[0], ratings={}, chats={},
                          indexes={}, upload_epoch=0, rejected={}).items():
     s.setdefault(key, default)
+if s.dataset not in options:
+    s.dataset = options[0]
 
 def invalidate():
     s.ratings.pop("Uploaded disclosures", None)
@@ -96,6 +101,11 @@ def navigate(target):
     s.page = target
 
 def workspace_rows():
+    if s.dataset == OFFICIAL:
+        return [dict(company=r.company, source=r.document, page=r.page, text=r.evidence,
+                     period=r.period, url=r.url, document_id=r.document_id,
+                     published=official_documents[r.document_id]["publication_date"])
+                for r in official_records]
     if s.dataset == "Synthetic demo":
         return [dict(row, document_id=row["company"], period="", url="", published="") for row in DEMO]
     return [dict(row, company=d["company"], period=d["period"], source=d["name"],
@@ -181,9 +191,12 @@ if page == "Overview":
 elif page == "Document Center":
     heading(t("Document Center"), t("Import PDF disclosures and manage the dataset used across the workspace."))
     s.setdefault("dataset_choice", s.dataset)
-    st.radio(t("Active dataset"), ["Synthetic demo", "Uploaded disclosures"],
+    st.radio(t("Active dataset"), options,
              horizontal=True, key="dataset_choice", on_change=set_dataset, format_func=t)
-    if s.dataset == "Synthetic demo":
+    if s.dataset == OFFICIAL:
+        for doc in official_documents.values():
+            st.link_button(f'{doc["company"]} · FY{doc["year"]} · {doc["language"].upper()} · {doc["publication_date"]}', doc["url"])
+    elif s.dataset == "Synthetic demo":
         st.info(t("Explore the fictional companies and financial statements. No PDF is needed."))
         st.button(t("Analyze Demo Data"), on_click=analyze_demo, type="primary", key="document-demo")
         if s.docs:
@@ -357,7 +370,8 @@ elif page == "AI Research Assistant":
             if question and question.strip():
                 selected = [r for r in rows if (not companies or r["company"] in companies)
                             and (not docs or r["source"] in docs)]
-                records = demo_records() if s.dataset == "Synthetic demo" else finance_store.read(s)
+                records = (official_records if s.dataset == OFFICIAL else
+                           demo_records() if s.dataset == "Synthetic demo" else finance_store.read(s))
                 numeric = recorded_amounts(question, records, companies, docs)
                 # The fictional financial statements and the narrative demo use different companies.
                 if numeric is not None or (s.dataset == "Synthetic demo" and
