@@ -1,0 +1,25 @@
+<script>
+document.documentElement.lang = "ar";
+document.documentElement.dir = "rtl";
+</script>
+<style>
+@font-face {font-family:"Noto Sans Arabic";src:url("./app/static/NotoSansArabic-Regular.ttf") format("truetype");font-weight:400 599;font-display:swap}
+@font-face {font-family:"Noto Sans Arabic";src:url("./app/static/NotoSansArabic-Bold.ttf") format("truetype");font-weight:600 900;font-display:swap}
+html[dir=rtl] [data-testid="stAppViewContainer"] { direction:rtl; text-align:start }
+html[dir=rtl] [data-testid="stSidebar"] { border-right:0; border-left:1px solid #dbe5e1 }
+html[dir=rtl] [data-testid="stSidebar"][data-collapsed="true"] { display:none !important }
+html[dir=rtl] [data-testid="stApp"] { font-family:"Noto Sans Arabic",Tahoma,sans-serif }
+html[dir=rtl] [data-testid="stApp"] :is(h1,h2,h3,h4,p,button,input,textarea) {font-family:inherit}
+html[dir=rtl] [data-testid="stApp"] :is(input,textarea) {unicode-bidi:plaintext}
+html[dir=rtl] [data-testid="stMarkdownContainer"] {overflow-wrap:anywhere}
+html[dir=rtl] [data-testid="stMarkdownContainer"] {text-align:right}
+html[dir=rtl] [data-testid="stMarkdownContainer"] .source-text {text-align:start}
+html[dir=rtl] [data-testid="stApp"] :is(h1,h2,h3,h4,[data-testid="stCaptionContainer"] p,.hero,.eyebrow) {text-align:right}
+html[dir=rtl] .hero p {margin-inline-start:0;margin-inline-end:auto;text-align:right}
+html[dir=rtl] .eyebrow {letter-spacing:normal}
+html[dir=rtl] [data-testid="stDataFrame"] {margin-inline-start:0;margin-inline-end:auto}
+html[dir=rtl] [data-testid="stDataFrame"] {direction:ltr}
+html[dir=rtl] [data-testid="stPlotlyChart"] .main-svg {direction:ltr}
+html[dir=rtl] [data-testid="stHeader"] {direction:rtl}
+html[dir=rtl] :is([data-testid="stExpandSidebarButton"],[data-testid="stSidebarCollapseButton"]) {transform:scaleX(-1)}
+</style>
