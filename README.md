@@ -101,3 +101,7 @@ Overview and Financial Indicators now include an interactive bilingual financial
 ## QA and deployment checks
 
 The demo uses a separate dataset and requires no uploads. The [final QA report](docs/qa) links to the before-and-after captures, validation results, external blockers and production smoke checklist.
+
+## Official Saudi bank library
+
+The bilingual read-only library activates only with a source-reviewed data bundle. See the [publication contract and outstanding reports](data/README.md). No issuer data is bundled in this release.

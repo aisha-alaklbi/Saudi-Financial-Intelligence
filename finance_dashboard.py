@@ -12,6 +12,7 @@ import finance_store
 from finance import (LABELS, SCALES, calculations, canonical, complete, decimal_value,
                      position_check, prior_period, validate)
 from finance_demo import demo_records
+from official_library import OFFICIAL, official_bundle
 from localization import csv_bytes
 
 KPI = ["Net profit","Total assets","Total liabilities","Total equity","Operating cash flow"]
@@ -148,7 +149,8 @@ def compare(records, anchor, t):
 
 def dashboard(state,t,page,overview=False):
     demo = state.dataset == "Synthetic demo"
-    all_records = validate(demo_records() if demo else finance_store.read(state))
+    official = state.dataset == OFFICIAL
+    all_records = validate(official_bundle()[0] if official else demo_records() if demo else finance_store.read(state))
     st.subheader(t("Financial dashboard") if overview else t("Structured financial analysis"))
     if demo:
         st.caption(t("Illustrative financial statements · fictional banks and figures"))
@@ -326,7 +328,7 @@ def dashboard(state,t,page,overview=False):
         st.download_button(t("Export financial CSV"),csv_bytes(export,{}),file_name="financial-records.csv",
                            mime="text/csv",key=f"{page}-export-{state.dataset}-{company}-{period}-{document}-{statement}-{currency}-{scope}",
                            on_click="ignore")
-        evidence_panel(selected,t,state,demo)
+        evidence_panel(selected,t,state,demo or official)
     with peer:
         if anchor:
             compare(canonical(all_records),anchor,t)
