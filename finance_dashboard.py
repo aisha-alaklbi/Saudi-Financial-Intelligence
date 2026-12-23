@@ -150,6 +150,8 @@ def compare(records, anchor, t):
 def dashboard(state,t,page,overview=False):
     demo = state.dataset == "Synthetic demo"
     official = state.dataset == OFFICIAL
+    if not demo:
+        page = f"{page}-official" if official else f"{page}-uploads"
     all_records = validate(official_bundle()[0] if official else demo_records() if demo else finance_store.read(state))
     st.subheader(t("Financial dashboard") if overview else t("Structured financial analysis"))
     if demo:
