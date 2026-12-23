@@ -10,3 +10,5 @@ sentencepiece>=0.2,<0.3
 protobuf>=4.25,<6
 
 plotly>=5,<7
+pymupdf>=1.25,<2
+pdfplumber>=0.11,<1

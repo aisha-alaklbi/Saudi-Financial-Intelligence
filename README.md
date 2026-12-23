@@ -91,3 +91,9 @@ The [bilingual screenshots](docs/screenshots/bilingual) cover all six pages in b
 Hugging Face and issuer access were blocked from the development environment. Live sentiment inference, model-based cross-language retrieval, evaluation on actual Saudi disclosures, native iPad Safari, and production memory under inference remain unverified. Some controls owned by Streamlit or the browser, such as native file picker dialogs, follow the host application's language settings.
 
 On this development instance, resident memory was about 241 MiB after navigation captures and 583 MiB after the offline assistant test imported ML libraries and fell back to keywords. These are point measurements with no model weights loaded. A mock-based cache test verifies one sentiment pipeline instance per language family.
+
+## Financial dashboard and extraction
+
+Overview and Financial Indicators now include an interactive bilingual financial dashboard. Text-based financial statements can be uploaded from Document Center, inspected at the page level, corrected with an audit note, and exported as UTF-8 CSV. The dashboard separates reported values, consistency checks, and source review. The built-in financial dataset uses fictional banks and illustrative statements.
+
+[Technical documentation, formulas and evaluation](docs/analytics) · [Arabic and English dashboard screenshots](docs/screenshots/analytics)

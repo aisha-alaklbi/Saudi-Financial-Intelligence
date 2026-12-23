@@ -85,7 +85,7 @@ class LocalizationTest(unittest.TestCase):
             self.assertEqual(app.title[0].value, LOCALES["ar"][page])
         app.radio(key="page").set_value("Overview").run()
         self.assertFalse(app.exception)
-        self.assertIn("الذكاء المالي السعودي", app.markdown[-1].value)
+        self.assertTrue(any("الذكاء المالي السعودي" in block.value for block in app.markdown))
 
 
 if __name__ == "__main__":
