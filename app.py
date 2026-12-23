@@ -3,12 +3,16 @@ from hashlib import sha256
 from html import escape
 from pathlib import Path
 import re
+import logging
 
 import pandas as pd
 import plotly.express as px
 import streamlit as st
 
 from documents import ingest
+from finance import extract_financial
+from finance_dashboard import dashboard
+import finance_store
 from localization import browser_locale, csv_bytes, translator
 from indicators import INDICATORS, normalize, has_arabic
 from engine import analyze, build_index, search
@@ -143,6 +147,7 @@ if page == "Overview":
     left, right = st.columns(2)
     left.button(t("Open Document Center"), on_click=navigate, args=("Document Center",), type="primary")
     right.button(t("Ask the research assistant"), on_click=navigate, args=("AI Research Assistant",))
+    dashboard(s, t, "overview", overview=True)
     st.subheader(t("Dataset overview"))
     st.caption(f'{t(s.dataset)} · {t("{count:,} source passages", count=len(rows))}')
     cols = st.columns(3)
@@ -189,7 +194,12 @@ elif page == "Document Center":
                         doc = ingest(file.name, data)
                         if sum(len(d["passages"]) for d in s.docs.values()) + len(doc["passages"]) > 1500:
                             raise ValueError("The workspace holds up to 1,500 passages. Remove a document before adding this one.")
-                        s.docs[digest] = dict(doc, company=file.name.rsplit(".",1)[0], period="", url="", published="")
+                        s.docs[digest] = dict(doc, company=file.name.rsplit(".",1)[0], period="", url="", published="", sector="Unspecified")
+                        try:
+                            finance_store.save(s, extract_financial(data, s.docs[digest]))
+                        except Exception:
+                            logging.exception("Financial statement extraction could not complete")
+                            s.docs[digest]["financial_error"] = True
                         s.rejected.pop(file.name, None)
                         invalidate()
                     except ValueError as exc:
@@ -205,26 +215,34 @@ elif page == "Document Center":
             st.caption(t("{size:,.1f} KB · {pages:,} pages · {passages:,} passages · {status}",
                          size=doc["size"]/1024, pages=doc["pages"],
                          passages=len(doc["passages"]), status=t(status)))
+            if doc.get("financial_error"):
+                st.warning(t("Financial extraction failed. The document remains available for passage research."))
             with st.form(f"metadata-{ident}"):
                 c1, c2 = st.columns(2)
                 company = c1.text_input(t("Company"), doc["company"])
                 period = c2.text_input(t("Reporting period"), doc["period"])
                 url = c1.text_input(t("Official source URL"), doc["url"])
                 published = c2.text_input(t("Publication date, if known"), doc["published"])
+                sectors = ["Unspecified", "Banking", "Energy", "Telecommunications", "Industrial", "Retail"]
+                sector = c1.selectbox(t("Sector"), sectors, index=sectors.index(doc.get("sector","Unspecified")),
+                                      format_func=t, key=f"sector-{ident}")
                 if st.form_submit_button(t("Save metadata")):
                     if not company.strip() or (url and not re.fullmatch(r"https?://[^\s]+", url)):
                         st.error(t("Enter a company and use an HTTP or HTTPS source URL."))
                     else:
-                        doc.update(company=company.strip(), period=period.strip(), url=url, published=published)
+                        doc.update(company=company.strip(), period=period.strip(), url=url, published=published, sector=sector)
+                        finance_store.refresh_document(s,doc)
                         invalidate()
                         st.rerun()
             if st.button(t("Remove document"), key=f"remove-{ident}"):
+                finance_store.remove(s, ident)
                 del s.docs[ident]
                 s.upload_epoch += 1
                 invalidate()
                 st.rerun()
     if (s.docs or s.rejected or s.ratings or s.chats) and st.checkbox(t("Confirm workspace reset")) and st.button(t("Reset workspace")):
         s.docs.clear()
+        s.pop("finance_database", None)
         s.rejected.clear()
         s.upload_epoch += 1
         invalidate()
@@ -271,18 +289,20 @@ elif page == "Sentiment Analysis":
 
 elif page == "Financial Indicators":
     heading(t("Financial Indicators"), t("Find original disclosure passages about financial performance and risk."))
-    topic = st.selectbox(t("Indicator"), list(INDICATORS), format_func=t, key="indicator")
-    st.caption(t("Keyword matches are source evidence. Figures, currency, and units should be verified in the original report."))
-    matches = [r for r in rows if INDICATORS[topic].search(normalize(r["text"]))]
-    if not matches:
-        st.info(t("No passages match this indicator in the active dataset."))
-    for r in matches:
-        with st.container(border=True):
-            st.subheader(demo_name(r["company"]))
-            st.caption(f'{demo_name(r["source"])} · {t("Page")} {r["page"]}' + (f' · {r["period"]}' if r["period"] else ""))
-            source_text(r["text"])
-            if r["url"]:
-                st.link_button(t("Original disclosure"), r["url"])
+    dashboard(s, t, "indicators")
+    with st.expander(t("Search original passages by keyword")):
+        topic = st.selectbox(t("Indicator"), list(INDICATORS), format_func=t, key="indicator")
+        st.caption(t("Keyword matches are source evidence. Figures, currency, and units should be verified in the original report."))
+        matches = [r for r in rows if INDICATORS[topic].search(normalize(r["text"]))]
+        if not matches:
+            st.info(t("No passages match this indicator in the active dataset."))
+        for r in matches:
+            with st.container(border=True):
+                st.subheader(demo_name(r["company"]))
+                st.caption(f'{demo_name(r["source"])} · {t("Page")} {r["page"]}' + (f' · {r["period"]}' if r["period"] else ""))
+                source_text(r["text"])
+                if r["url"]:
+                    st.link_button(t("Original disclosure"), r["url"])
 
 elif page == "AI Research Assistant":
     heading(t("AI Research Assistant"), t("Ask the active dataset a question and inspect the passages behind the response."))
