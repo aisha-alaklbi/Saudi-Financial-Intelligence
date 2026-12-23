@@ -3,7 +3,9 @@ import re
 from collections import Counter
 import streamlit as st
 
-STOP = set("what which how does did do the a an are is in of about were was and for mentioned reported reports".split())
+from indicators import normalize, topics
+
+STOP = set("what which how does did do the a an are is in of about were was and for mentioned reported reports ما ماذا هل كيف عن في من ذكر ذكرت التقرير التقارير".split())
 
 
 @st.cache_resource
@@ -20,18 +22,21 @@ def encoder():
 
 
 def terms(text):
-    return Counter(token for token in re.findall(r"[^\W_]+", text.lower()) if token not in STOP)
+    return Counter(token for token in re.findall(r"[^\W_]+", normalize(text)) if token not in STOP)
 
 
 def lexical_search(rows, question):
     query = terms(question)
-    if not query:
+    query_topics = topics(question)
+    if not query and not query_topics:
         return []
     matches = []
     for row in rows:
         overlap = sum((query & terms(row["text"])).values())
-        if overlap:
-            matches.append({**row, "similarity": overlap / sum(query.values())})
+        concept_overlap = len(query_topics & topics(row["text"]))
+        denominator = sum(query.values()) + len(query_topics)
+        if overlap or concept_overlap:
+            matches.append({**row, "similarity": (overlap + concept_overlap) / denominator})
     return sorted(matches, key=lambda row: row["similarity"], reverse=True)[:4]
 
 

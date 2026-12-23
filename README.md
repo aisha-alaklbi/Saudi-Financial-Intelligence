@@ -73,3 +73,21 @@ Developed by [Aeshah Alaklbi](https://github.com/aisha-alaklbi).
 Chromium rendered all six pages at 1440 × 1000, 820 × 1180 and 390 × 844 with a dark browser preference and the configured light app theme. Browser checks passed for multiple PDF selection, duplicate detection, indicator evidence, navigation persistence and removal using generated PDF fixtures. FAISS ranked the expected page with fixed test vectors. The running app used approximately 241 MiB of resident memory after UI testing, with AI model weights unloaded. This is a point measurement from the cloud development instance.
 
 Native iPad Safari, real-disclosure processing, live model inference, scored CSV export and production deployment still require validation. The optional generator is limited to selecting source excerpts.
+
+## العربية والإنجليزية · Arabic and English
+
+اختر **العربية** أو **English** أعلى مساحة العمل. تحدّد تفضيلات المتصفح اللغة عند فتح المنصة، ويمكن تغييرها في أي وقت. تدعم المنصة ملفات PDF النصية بالعربية والإنجليزية، وتعرض الاقتباسات بلغتها الأصلية مع أرقام الصفحات. يُستخدم نموذج عام متعدد اللغات لتحليل المقاطع التي تتضمّن العربية.
+
+The language switch above the workspace defaults to the browser's supported preference and falls back to English. It preserves the active page, dataset, uploaded documents, analysis, current filters, and conversation. Arabic mirrors the layout and uses bundled Noto Sans Arabic fonts. CSV exports use UTF-8 with a byte order mark and localized column headings. The locale catalogs and About content are in `locales/`.
+
+The assistant accepts questions in either language. It uses the existing multilingual MiniLM encoder when available, and a bilingual financial glossary plus keyword matching when model access fails. The selected language controls the assistant's guidance. Evidence stays in the original language with the original page reference. The optional FLAN-T5 excerpt selector is available in the English interface for English questions.
+
+FinBERT remains the financial sentiment model for English. For Arabic and mixed-language passages, the app retains CardiffNLP's multilingual XLM-R sentiment model because it supports Arabic and runs locally on CPU. It is a general-purpose model, and its scores have not been calibrated or benchmarked on Saudi financial disclosures.
+
+### Bilingual validation
+
+The [bilingual screenshots](docs/screenshots/bilingual) cover all six pages in both languages at 1440 × 1000, 820 × 1180 and 390 × 844 in Chromium. Tests cover locale selection, language switching with in-session state, Arabic terminology, cross-language glossary matching and Arabic CSV encoding. Browser tests used generated Arabic, English and mixed-language PDF fixtures and checked upload retention, original excerpts and page references. Text extraction order can vary with the PDF producer, especially in mixed-direction documents. Scanned PDFs still require OCR.
+
+Hugging Face and issuer access were blocked from the development environment. Live sentiment inference, model-based cross-language retrieval, evaluation on actual Saudi disclosures, native iPad Safari, and production memory under inference remain unverified. Some controls owned by Streamlit or the browser, such as native file picker dialogs, follow the host application's language settings.
+
+On this development instance, resident memory was about 241 MiB after navigation captures and 583 MiB after the offline assistant test imported ML libraries and fell back to keywords. These are point measurements with no model weights loaded. A mock-based cache test verifies one sentiment pipeline instance per language family.
