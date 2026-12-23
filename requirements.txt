@@ -8,3 +8,5 @@ langchain-core>=0.3,<2
 faiss-cpu>=1.9,<2
 sentencepiece>=0.2,<0.3
 protobuf>=4.25,<6
+
+plotly>=5,<7
