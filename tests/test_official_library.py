@@ -46,7 +46,9 @@ class OfficialLibraryTests(unittest.TestCase):
         from streamlit.testing.v1 import AppTest
         from official_library import OFFICIAL
 
-        with patch("official_library.official_bundle", return_value=decode_bundle(synthetic_bundle())):
+        bundle = decode_bundle(synthetic_bundle())
+        with (patch("official_library.official_bundle", return_value=bundle),
+              patch("finance_dashboard.official_bundle", return_value=bundle)):
             app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "app.py"),
                                     default_timeout=25).run()
             self.assertFalse(app.exception)
